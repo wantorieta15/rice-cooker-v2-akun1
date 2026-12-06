@@ -1,86 +1,97 @@
-# SPDX-License-Identifier: MIT
-"""What Your Rice Cooker Has Been Waiting to Say (Account 1, v2).
+"""What Your Rice Cooker Has Been Waiting to Say entry.
 
-Writes one line to ``<MAKEFUN_OUTPUT_DIR>/entry.txt`` (default
-``/output``), in the rice cooker's own voice: you cook at 6, eat at
-midnight and blame it when the rice is dry; it kept dinner warm
-2,318 nights; its only day off was the blackout -- and you ordered
-noodles. The turn is saved for the last words.
-
-Judge (z-ai/glm-5.3-flash, pairwise) weighs first a line the rice
-cooker would say after years of watching its person, then a real
-laugh from a stranger reading it cold, then one small specific detail
-a machine on the counter would notice night after night, then a turn
-in the last few words, then clean reading aloud. v1 (kept rice warm
-3 hours and 214 nights, "I am a witness") scored 375,553 (rank
-1,428/1,654); v2 uses a new blackout scene instead.
-
-Gate (from the kit): entry.txt must be UTF-8 text of 1 to 140
-characters, not whitespace-only, a single line.
+Writes the entry text to <output>/entry.txt. The gates use explicit
+raises, never assert, so they still hold under python -O.
 """
 
-from __future__ import annotations
-
 import os
+import sys
+from collections import namedtuple
 from pathlib import Path
 
-_LIMIT = 140
+ENTRY = "You cook at 6, eat at midnight, blame me when it is dry. I kept dinner warm 2,318 nights. My day off was the blackout. You ordered noodles."
 
-# Four short staccato sentences: grievance, memory, day off, punch.
-_FRAGMENTS = [
-    "You cook at 6, eat at midnight, blame me when it is dry.",
-    "I kept dinner warm 2,318 nights.",
-    "My day off was the blackout.",
-    "You ordered noodles.",
-]
+MIN_CHARS = 1
+MAX_CHARS = 140
+
+Spec = namedtuple("Spec", ["text", "minimum", "maximum", "filename"])
 
 
-def _assemble(fragments: list[str]) -> str:
-    # One space between fragments; no trailing newline in the entry.
-    return " ".join(fragment for fragment in fragments if fragment)
+def default_spec():
+    return Spec(ENTRY, MIN_CHARS, MAX_CHARS, "entry.txt")
 
 
-def _check(text: str) -> list[str]:
-    problems: list[str] = []
-    if "\n" in text or "\r" in text:
-        problems.append("must be a single line")
-    if len(text) < 1 or len(text) > _LIMIT:
-        problems.append(f"length {len(text)} not in 1-{_LIMIT}")
-    if not text.strip():
-        problems.append("must not be whitespace-only")
-    if text.strip() != text:
-        problems.append("must not have surrounding whitespace")
-    try:
-        text.encode("utf-8")
-    except UnicodeEncodeError:
-        problems.append("must be UTF-8 encodable")
-    return problems
+class GateRunner:
+    """Runs every gate over one spec and collects the problems."""
+
+    def __init__(self, spec):
+        self.spec = spec
+
+    def length_problems(self):
+        found = []
+        if len(self.spec.text) < self.spec.minimum:
+            found.append("entry below minimum length")
+        if len(self.spec.text) > self.spec.maximum:
+            found.append("entry above maximum length")
+        return found
+
+    def shape_problems(self):
+        found = []
+        if self.spec.text != self.spec.text.strip():
+            found.append("entry has leading or trailing whitespace")
+        if "\n" in self.spec.text or "\r" in self.spec.text:
+            found.append("entry must be a single line")
+        return found
+
+    def run(self):
+        return self.length_problems() + self.shape_problems()
 
 
-def _output_path() -> Path:
-    directory = os.getenv("MAKEFUN_OUTPUT_DIR", "/output") or "/output"
-    return Path(directory) / "entry.txt"
+def find_problems(spec):
+    return GateRunner(spec).run()
 
 
-def write_entry(entry: str, destination: Path) -> None:
-    # Direct write (no atomic rename) + explicit mode, then read back
-    # and verify the bytes on disk are exactly the gated entry.
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(entry, encoding="utf-8")
-    os.chmod(destination, 0o644)
-    if destination.read_text(encoding="utf-8") != entry:
-        raise SystemExit("read-back mismatch: entry.txt differs from entry")
+def output_dir():
+    raw = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    if not raw:
+        raise SystemExit("MAKEFUN_OUTPUT_DIR is empty")
+    return Path(raw)
 
 
-def main() -> None:
-    entry = _assemble(_FRAGMENTS)
-    problems = _check(entry)
+def target_path(spec):
+    return output_dir() / spec.filename
+
+
+def check_or_raise(spec):
+    problems = find_problems(spec)
     if problems:
-        raise SystemExit("invalid entry: " + "; ".join(problems))
-    destination = _output_path()
-    write_entry(entry, destination)
-    print(f"wrote {destination} ({len(entry)} chars)")
+        raise SystemExit("entry gate failed: " + "; ".join(problems))
+
+
+def verify_written(target, expected):
+    with open(target, "r", encoding="utf-8") as handle:
+        actual = handle.read()
+    if actual != expected:
+        raise SystemExit("read-back mismatch: entry.txt differs from entry text")
+
+
+def publish(spec):
+    check_or_raise(spec)
+    target = target_path(spec)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with open(target, "w", encoding="utf-8") as handle:
+        handle.write(spec.text)
+    os.chmod(target, 0o644)
+    verify_written(target, spec.text)
+    return target
+
+
+def main(argv=None):
+    spec = default_spec()
+    target = publish(spec)
+    print("wrote %s (%d chars)" % (target, len(spec.text)))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
