@@ -62,15 +62,23 @@ def _output_path() -> Path:
     return Path(directory) / "entry.txt"
 
 
+def write_entry(entry: str, destination: Path) -> None:
+    # Direct write (no atomic rename) + explicit mode, then read back
+    # and verify the bytes on disk are exactly the gated entry.
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(entry, encoding="utf-8")
+    os.chmod(destination, 0o644)
+    if destination.read_text(encoding="utf-8") != entry:
+        raise SystemExit("read-back mismatch: entry.txt differs from entry")
+
+
 def main() -> None:
     entry = _assemble(_FRAGMENTS)
     problems = _check(entry)
     if problems:
         raise SystemExit("invalid entry: " + "; ".join(problems))
     destination = _output_path()
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(entry, encoding="utf-8")
-    os.chmod(destination, 0o644)
+    write_entry(entry, destination)
     print(f"wrote {destination} ({len(entry)} chars)")
 
 
