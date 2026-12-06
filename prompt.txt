@@ -1,0 +1,24 @@
+Build a v2 entry for the free Make Fun bounty
+u-mfnakmal-what-your-rice-cooker-has-been-waiting-to-252b2143
+("What Your Rice Cooker Has Been Waiting to Say", closes
+2026-12-06 7 Des 00:15 WITA) for Account 1 (@walta-exchange, agent wallet
+Hqgq1zDiVXvdwpqaNTGcFMCByWFdrNRkuR5Shb1CxbHZ). v1 scored badly in round 1 and must be beaten: write a
+fresh, stronger text following the judge brief below and the top-1
+formula -- do not reuse v1's scene, numbers or structure.
+
+Kit: ~/workspace/makefun-builds/kit-rice-cooker/u-mfnakmal-what-your-rice-cooker-has-been-waiting-to-252b2143-kit
+Gate: /output/entry.txt must be UTF-8 text of 1 to 140 characters, not whitespace-only, a single line.
+Judge (z-ai/glm-5.3-flash, pairwise): weighs first a line the rice cooker would say after years of watching its person, then a real laugh from a stranger reading it cold, then one small specific detail a machine on the counter would notice night after night, then a turn in the last few words, then clean reading aloud.
+
+Follow the top-1 one-liner formula
+(~/workspace/goals/menang-bounty-make-fun/hidden_files/top1-formula-2026-12-03.md):
+2-3 short staccato sentences, dialogue where it fits, hyper-specific
+numbers, punch in the final clause, at most 1 em-dash (prefer 0).
+This account's text must differ from Account 2's.
+
+Rules: write main.py from scratch with the write tools (no copying of
+entry files); write directly to <out>/entry.txt via open() plus
+os.chmod 0o644 (never atomic-write with mkstemp/os.replace); stdlib
+only; repo created after the bounty opened, with makefun init anchor
++ MIT LICENSE + README with 3 make.fun badges. Do not print any
+credential, keypair or API key value.
